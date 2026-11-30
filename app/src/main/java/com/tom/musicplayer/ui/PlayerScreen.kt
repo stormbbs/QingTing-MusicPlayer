@@ -22,7 +22,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -86,6 +88,7 @@ import com.tom.musicplayer.model.LyricSource
 import com.tom.musicplayer.model.Lyrics
 import com.tom.musicplayer.model.Song
 import com.tom.musicplayer.player.PlayMode
+import com.tom.musicplayer.player.PlaybackSpeed
 import com.tom.musicplayer.player.NotificationActions
 import com.tom.musicplayer.player.PlayerController
 import com.tom.musicplayer.ui.components.AlbumArt
@@ -140,6 +143,9 @@ fun PlayerScreen(
 
     val sleep by PlayerController.sleep.collectAsStateWithLifecycle()
     var showTimerMenu by remember { mutableStateOf(false) }
+    // 倍速是全局偏好：控制器持有一份，通知栏切档后这里也会立刻变
+    val speed by PlayerController.speed.collectAsStateWithLifecycle()
+    var showSpeedMenu by remember { mutableStateOf(false) }
 
     // 进度由 PlayerController 统一以流的形式下发，界面只做展示：
     // 自己开轮询 + remember(song.id) 存状态时，切歌会换掉状态对象而协程还在写旧对象，
@@ -358,12 +364,92 @@ fun PlayerScreen(
                     durationMs = duration,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
                 )
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = formatDuration(if (dragging) (dragValue * duration).toLong() else position),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.weight(1f))
+                    // 倍速塞在时间行中间：不额外占一行，下面的 A/B 面板和播放键都不会被往下挤。
+                    // 非原速时用主色容器高亮，一眼看得出「现在在慢放」。
+                    Box {
+                        val changed = speed != PlaybackSpeed.DEFAULT
+                        Surface(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clickable { showSpeedMenu = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (changed) MaterialTheme.colorScheme.primaryContainer
+                            else Color.Transparent,
+                            contentColor = if (changed) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = "播放速度，当前 ${PlaybackSpeed.label(speed)}",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = PlaybackSpeed.label(speed),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (changed) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showSpeedMenu,
+                            onDismissRequest = { showSpeedMenu = false }
+                        ) {
+                            PlaybackSpeed.OPTIONS.forEach { option ->
+                                val selected = option == speed
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "${PlaybackSpeed.label(option)}  ${PlaybackSpeed.hint(option)}",
+                                            color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (selected) FontWeight.SemiBold
+                                            else FontWeight.Normal
+                                        )
+                                    },
+                                    trailingIcon = if (selected) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = "当前档位",
+                                                modifier = Modifier.size(18.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        showSpeedMenu = false
+                                        PlayerController.setSpeed(option, context)
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "慢放不变调 · 全局生效",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                enabled = false,
+                                onClick = {}
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = formatDuration(duration),

@@ -111,6 +111,7 @@ class PlaybackService : MediaSessionService() {
                 .add(MediaCommands.toggleFavorite())
                 .add(MediaCommands.downloadCurrent())
                 .add(MediaCommands.toggleAbRepeat())
+                .add(MediaCommands.cycleSpeed())
                 .build()
             return ConnectionResult.accept(
                 sessionCommands,
@@ -151,6 +152,13 @@ class PlaybackService : MediaSessionService() {
                     // 锁屏时不用打开 App 也能暂停 / 恢复这段复听
                     PlayerController.toggleAbRepeat()
                     PlayerController.pushActionLayout()
+                    return ok()
+                }
+                MediaCommands.CYCLE_SPEED -> {
+                    // 锁屏 / 通知栏上循环切档；cycleSpeed 内部会重推 custom layout，
+                    // 按钮的无障碍文案会跟着变成新的档位
+                    val speed = PlayerController.cycleSpeed()
+                    Log.i(QT_TAG, "通知栏切换播放速度：${PlaybackSpeed.label(speed)}")
                     return ok()
                 }
             }

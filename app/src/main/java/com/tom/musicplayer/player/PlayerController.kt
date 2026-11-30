@@ -70,6 +70,13 @@ object PlayerController {
     private val _mode = MutableStateFlow(PlayMode.SEQUENTIAL)
     val mode: StateFlow<PlayMode> = _mode.asStateFlow()
 
+    /**
+     * 播放速度（1.0f 为原速）。全局偏好，不随切歌重置；
+     * 服务被回收重拉时会从磁盘读回来，重新设给新的 ExoPlayer 实例。
+     */
+    private val _speed = MutableStateFlow(PlaybackSpeed.DEFAULT)
+    val speed: StateFlow<Float> = _speed.asStateFlow()
+
     private val _ready = MutableStateFlow(false)
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
@@ -190,6 +197,11 @@ object PlayerController {
         // 恢复流程随后读到 false 便不再续播。由 restoreIfNeeded 收尾时解除。
         restoring = true
         _mode.value = Prefs.getMode(app)
+        // 播放器实例换了（服务重启）也要把速度补回来，否则会悄悄回到原速。
+        // setPlaybackSpeed 只改时间拉伸，pitch 保持 1.0，慢放不会变调。
+        val savedSpeed = Prefs.getSpeed(app)
+        _speed.value = savedSpeed
+        player.setPlaybackSpeed(savedSpeed)
         player.addListener(listener)
 
         if (items.isNotEmpty()) {
@@ -523,6 +535,30 @@ object PlayerController {
 
     fun cycleMode() = setMode(_mode.value.next())
 
+    // ---------------------------------------------------------------- 变速播放
+
+    /**
+     * 设置播放速度。全局生效：当前这首立刻变速，切歌、锁屏、只留通知栏都保持。
+     *
+     * 播放器还没起来（服务未启动）时只记下偏好，attach() 会把它设给新的实例。
+     */
+    fun setSpeed(value: Float, context: Context? = null) {
+        ensureMainThread()
+        val speed = PlaybackSpeed.normalize(value)
+        // 界面可能比服务先起来，那时 appContext 还没登记；允许调用方把 Context 递进来
+        (context?.applicationContext ?: appContext)?.let { Prefs.saveSpeed(it, speed) }
+        _speed.value = speed
+        playerRef?.setPlaybackSpeed(speed)
+        pushActionLayout()
+    }
+
+    /** 通知栏按钮：点一下切到下一档，返回切换后的速度。 */
+    fun cycleSpeed(): Float {
+        val next = PlaybackSpeed.next(_speed.value)
+        setSpeed(next)
+        return next
+    }
+
     // ------------------------------------------------------------------ 收藏
 
     /** 服务建好 MediaSession 后登记进来，之后才能把按钮下发到通知栏。 */
@@ -594,9 +630,9 @@ object PlayerController {
         queueIds.getOrNull(playerRef?.currentMediaItemIndex ?: -1) ?: currentSong?.id
 
     /**
-     * 把「收藏 / 下载」两个按钮下发给通知栏。
+     * 把「收藏 / 下载 / 变速 / A-B 循环」几个按钮下发给通知栏。
      *
-     * 图标跟着当前曲目的状态走，所以切歌、收藏变化、下载状态变化时都要重推一次，
+     * 图标跟着当前曲目的状态走，所以切歌、收藏变化、下载状态变化、变速时都要重推一次，
      * 否则会看到「上一首是实心心形，切歌后明明没收藏却还是实心」这种错位。
      * 本地歌没有「下载」的概念，此时只下发收藏一个按钮。
      */
@@ -604,13 +640,20 @@ object PlayerController {
         val session = sessionRef ?: return
         val song = currentPlayingSong()
         val favorite = song?.let { isFavorite(it) } ?: false
-        val buttons = ArrayList<CommandButton>(3)
+        val buttons = ArrayList<CommandButton>(4)
         buttons.add(NotificationActions.favorite(favorite))
         NotificationActions.downloadStateOf(song)?.let {
             buttons.add(NotificationActions.download(it))
         }
+        // 折叠的媒体通知只放得下两个自定义按钮，顺序按场景让位：
+        // 正在 A/B 复听时，锁屏最需要的是「暂停 / 恢复循环」，把 A/B 提到倍速前面；
+        // 平时则让一直可用的倍速占这个位置。展开通知后两个按钮都在。
+        val abReady = _ab.value.ready
+        val abFirst = abReady && _ab.value.enabled
+        if (abFirst) buttons.add(NotificationActions.abRepeat(true))
+        buttons.add(NotificationActions.speed(_speed.value))
         // 标好了 A/B 两点才下发：两点没齐时按了也没反应，反而让人以为按钮坏了
-        if (_ab.value.ready) buttons.add(NotificationActions.abRepeat(_ab.value.enabled))
+        if (abReady && !abFirst) buttons.add(NotificationActions.abRepeat(false))
         runCatching { session.setCustomLayout(buttons) }
     }
 

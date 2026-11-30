@@ -47,6 +47,18 @@ object NotificationActions {
             .build()
     }
 
+    /**
+     * 倍速按钮：图标固定，但 displayName 带上当前档位 —— 通知栏长按图标时
+     * 会读出「变速 0.75x，点一下切下一档」，锁屏也知道自己在几倍速。
+     */
+    fun speed(value: Float): CommandButton =
+        CommandButton.Builder()
+            .setSessionCommand(MediaCommands.cycleSpeed())
+            .setIconResId(R.drawable.ic_speed)
+            .setDisplayName("变速 ${PlaybackSpeed.label(value)}，点一下切下一档")
+            .setEnabled(true)
+            .build()
+
     /** A/B 循环开关：标好两点后才出现在通知栏，图标粗细分「开 / 关」。 */
     fun abRepeat(enabled: Boolean): CommandButton =
         CommandButton.Builder()

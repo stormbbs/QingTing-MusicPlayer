@@ -1,10 +1,10 @@
 {
-  "versionCode": 16,
-  "versionName": "2.3.0-1130",
-  "url": "https://github.com/stormbbs/QingTing-MusicPlayer/releases/download/v2.3.0/qingting-2.3.0-1130.apk",
+  "versionCode": 17,
+  "versionName": "2.4.0-1130",
+  "url": "https://github.com/stormbbs/QingTing-MusicPlayer/releases/download/v2.4.0/qingting-2.4.0-1130.apk",
   "mirrorUrl": "",
-  "size": 21967788,
-  "sha256": "70c9455a461ec2db95e486417d428d0a9578605b9552981511844ac631c89333",
-  "notes": "新功能：A/B 点复听（听英文资料用）—— 播放页一键「设 A」「设 B」，两点齐了自动在这一段里循环；点面板右上角调音图标可 ±1s / ±5s 微调、跳回 A 重听，进度条下方显示区间色带；A/B 点按歌曲记住，切歌互不干扰，下次打开同一份资料还在；息屏、锁屏也会一直循环，通知栏多一个「AB 循环中 / 关」按钮可直接暂停复听。",
+  "size": 21461595,
+  "sha256": "6d7b48ea4da03b7eb11e08249195b99d778329c392d05850685a24c1aadecf97",
+  "notes": "新功能：变速播放 —— 0.5x / 0.75x / 1.0x / 1.25x / 1.5x 五档，听英文资料慢放不变调。播放页进度条下方点倍速按钮选档，通知栏仪表盘按钮点一下切下一档；速度全局保存，切歌、锁屏、重启后都保持，可与 A/B 复听叠加使用。",
   "mandatory": false
 }

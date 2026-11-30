@@ -3,11 +3,13 @@ package com.tom.musicplayer.data
 import android.content.Context
 import android.net.Uri
 import com.tom.musicplayer.player.PlayMode
+import com.tom.musicplayer.player.PlaybackSpeed
 
 object Prefs {
     private const val FILE = "music_player_prefs"
     private const val KEY_TREE_URI = "tree_uri"
     private const val KEY_MODE = "play_mode"
+    private const val KEY_SPEED = "playback_speed"
     private const val KEY_LAST_ID = "last_song_id"
     private const val KEY_LAST_POSITION = "last_position"
     private const val KEY_WAS_PLAYING = "was_playing"
@@ -87,6 +89,21 @@ object Prefs {
         val name = sp(context).getString(KEY_MODE, null) ?: return PlayMode.SEQUENTIAL
         return runCatching { PlayMode.valueOf(name) }.getOrDefault(PlayMode.SEQUENTIAL)
     }
+
+    /**
+     * 播放速度（倍速）。和播放模式一样是全局偏好、切歌不重置，
+     * 用 commit 同步落盘：用户刚选完就锁屏 / 杀进程也不该丢。
+     */
+    fun saveSpeed(context: Context, speed: Float) {
+        val value = PlaybackSpeed.normalize(speed)
+        val sp = sp(context)
+        if (sp.getFloat(KEY_SPEED, PlaybackSpeed.DEFAULT) == value) return
+        sp.edit().putFloat(KEY_SPEED, value).commit()
+    }
+
+    fun getSpeed(context: Context): Float = PlaybackSpeed.normalize(
+        sp(context).getFloat(KEY_SPEED, PlaybackSpeed.DEFAULT)
+    )
 
     /**
      * 播放进度是「每几秒写一次」的高频字段，一律用 apply 异步落盘。

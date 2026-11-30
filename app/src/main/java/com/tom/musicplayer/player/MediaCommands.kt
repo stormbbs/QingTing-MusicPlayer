@@ -20,9 +20,14 @@ object MediaCommands {
     /** 通知栏开关 A–B 循环；标好 A/B 两点后才会下发这个按钮。 */
     const val TOGGLE_AB_REPEAT = "com.tom.musicplayer.TOGGLE_AB_REPEAT"
 
+    /** 通知栏点一下切到下一档倍速（0.5 → 0.75 → 1.0 → 1.25 → 1.5 → 回到 0.5）。 */
+    const val CYCLE_SPEED = "com.tom.musicplayer.CYCLE_SPEED"
+
     fun toggleFavorite(): SessionCommand = SessionCommand(TOGGLE_FAVORITE, Bundle.EMPTY)
 
     fun downloadCurrent(): SessionCommand = SessionCommand(DOWNLOAD_CURRENT, Bundle.EMPTY)
 
     fun toggleAbRepeat(): SessionCommand = SessionCommand(TOGGLE_AB_REPEAT, Bundle.EMPTY)
+
+    fun cycleSpeed(): SessionCommand = SessionCommand(CYCLE_SPEED, Bundle.EMPTY)
 }
