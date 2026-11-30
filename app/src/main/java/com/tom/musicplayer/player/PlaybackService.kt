@@ -110,6 +110,7 @@ class PlaybackService : MediaSessionService() {
             val sessionCommands = SessionCommands.Builder()
                 .add(MediaCommands.toggleFavorite())
                 .add(MediaCommands.downloadCurrent())
+                .add(MediaCommands.toggleAbRepeat())
                 .build()
             return ConnectionResult.accept(
                 sessionCommands,
@@ -144,6 +145,12 @@ class PlaybackService : MediaSessionService() {
                         QT_TAG,
                         if (started) "通知栏请求下载当前歌曲" else "当前歌曲无需/无法下载"
                     )
+                    return ok()
+                }
+                MediaCommands.TOGGLE_AB_REPEAT -> {
+                    // 锁屏时不用打开 App 也能暂停 / 恢复这段复听
+                    PlayerController.toggleAbRepeat()
+                    PlayerController.pushActionLayout()
                     return ok()
                 }
             }

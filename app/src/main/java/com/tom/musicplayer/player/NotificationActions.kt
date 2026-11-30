@@ -47,6 +47,15 @@ object NotificationActions {
             .build()
     }
 
+    /** A/B 循环开关：标好两点后才出现在通知栏，图标粗细分「开 / 关」。 */
+    fun abRepeat(enabled: Boolean): CommandButton =
+        CommandButton.Builder()
+            .setSessionCommand(MediaCommands.toggleAbRepeat())
+            .setIconResId(if (enabled) R.drawable.ic_ab_repeat_on else R.drawable.ic_ab_repeat)
+            .setDisplayName(if (enabled) "AB 循环中" else "AB 循环关")
+            .setEnabled(true)
+            .build()
+
     /**
      * 当前这首该显示什么下载按钮。返回 null 表示根本不显示：
      * 本地 / WebDAV 的歌本来就在手上，放个下载键只会让人困惑。

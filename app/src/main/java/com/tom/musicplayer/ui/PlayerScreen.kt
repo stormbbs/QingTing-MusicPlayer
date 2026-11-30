@@ -145,6 +145,7 @@ fun PlayerScreen(
     // 自己开轮询 + remember(song.id) 存状态时，切歌会换掉状态对象而协程还在写旧对象，
     // 结果是切歌后进度条和歌词永远停在 0（拖动也会立刻弹回）。
     val tick by PlayerController.progress.collectAsStateWithLifecycle()
+    val ab by PlayerController.ab.collectAsStateWithLifecycle()
     // 切歌瞬间播放器可能还报着上一首的位置，mediaId 对不上就先按 0 显示，避免进度条闪一下
     val rawPosition = if (tick.mediaId == song.id) tick.positionMs else 0L
     // 远端曲目刚起播时播放器还不知道时长，先退回元数据里的时长
@@ -350,6 +351,13 @@ fun PlayerScreen(
                         inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                     )
                 )
+                // A–B 这段在整首里的位置，标完点就能看见
+                AbRangeBar(
+                    aMs = ab.aMs,
+                    bMs = ab.bMs,
+                    durationMs = duration,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                )
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = formatDuration(if (dragging) (dragValue * duration).toLong() else position),
@@ -363,6 +371,31 @@ fun PlayerScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                AbRepeatPanel(
+                    state = ab,
+                    onSetA = {
+                        if (!PlayerController.setAbPoint(true)) {
+                            shortToast(context, "先开始播放，再标 A 点")
+                        }
+                    },
+                    onSetB = {
+                        if (!PlayerController.setAbPoint(false)) {
+                            shortToast(context, "先设 A 点，B 点要在 A 之后至少 0.5 秒")
+                        }
+                    },
+                    onToggleLoop = {
+                        val on = PlayerController.toggleAbRepeat()
+                        if (!on && !ab.ready) shortToast(context, "先设好 A、B 两个点")
+                    },
+                    onClear = {
+                        PlayerController.clearAbRepeat()
+                        shortToast(context, "已清除 A/B 点")
+                    },
+                    onNudge = { isA, delta -> PlayerController.nudgeAbPoint(isA, delta) },
+                    onJumpToA = { PlayerController.seekToAbStart() }
+                )
 
                 Spacer(modifier = Modifier.height(18.dp))
 

@@ -18,12 +18,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import com.tom.musicplayer.R
+import com.tom.musicplayer.data.AbRepeatStore
 import com.tom.musicplayer.data.ArtworkLoader
 import com.tom.musicplayer.data.FavoritesStore
 import com.tom.musicplayer.data.LibraryCache
 import com.tom.musicplayer.data.Prefs
 import com.tom.musicplayer.data.ResumeStore
 import com.tom.musicplayer.data.online.Downloader
+import com.tom.musicplayer.model.AbRepeatState
 import com.tom.musicplayer.model.PlaybackProgress
 import com.tom.musicplayer.model.SleepMode
 import com.tom.musicplayer.model.SleepState
@@ -108,6 +110,15 @@ object PlayerController {
     private val _progress = MutableStateFlow(PlaybackProgress())
     val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
 
+    /**
+     * A/B 复听：当前这首歌的两个标记点 + 循环开关。
+     *
+     * 和进度一样由控制器持有：循环判定不依赖界面是否可见，息屏、锁屏、只留通知栏
+     * 时也会一直把播放位置拉回 A 点。按歌曲身份存盘，明天打开同一份资料还在。
+     */
+    private val _ab = MutableStateFlow(AbRepeatState())
+    val ab: StateFlow<AbRepeatState> = _ab.asStateFlow()
+
     private var playerRef: ExoPlayer? = null
     val player: ExoPlayer? get() = playerRef
 
@@ -136,6 +147,14 @@ object PlayerController {
     private var stopPending = false
     /** 曲目计数定时的起点，避免同一次播放被重复计数。 */
     private var sleepAnchorId: String? = null
+    private var abLoopJob: Job? = null
+    /** 已经载入过 A/B 点的曲目身份，避免切歌时反复读盘。 */
+    private var abLoadedKey: String? = null
+    /** 用户手动改过点的那首歌：读盘协程回来时不能把刚标好的点覆盖掉。 */
+    private var abDirtyKey: String? = null
+
+    /** A、B 至少隔这么久，免得两次点击的误差造出 0 长度区间。 */
+    private const val MIN_AB_SPAN_MS = 500L
 
     val currentSong: Song? get() = _songs.value.getOrNull(_currentIndex.value)
 
@@ -233,6 +252,17 @@ object PlayerController {
                 delay(250)
             }
         }
+
+        // A/B 复听的回跳判定必须独立于界面订阅：用户锁屏听英文资料时，
+        // 界面一个订阅者都没有，循环照样要跑。120ms 一次，误差人耳听不出来。
+        abLoopJob?.cancel()
+        abLoopJob = scope.launch {
+            while (isActive) {
+                checkAbLoop()
+                delay(120)
+            }
+        }
+        syncAbForCurrentSong()
     }
 
     /**
@@ -291,6 +321,10 @@ object PlayerController {
         progressTicker?.cancel()
         progressTicker = null
         _progress.value = PlaybackProgress()
+        abLoopJob?.cancel()
+        abLoopJob = null
+        abLoadedKey = null
+        _ab.value = AbRepeatState()
         positionSaver?.cancel()
         positionSaver = null
         sleepJob?.cancel()
@@ -570,11 +604,13 @@ object PlayerController {
         val session = sessionRef ?: return
         val song = currentPlayingSong()
         val favorite = song?.let { isFavorite(it) } ?: false
-        val buttons = ArrayList<CommandButton>(2)
+        val buttons = ArrayList<CommandButton>(3)
         buttons.add(NotificationActions.favorite(favorite))
         NotificationActions.downloadStateOf(song)?.let {
             buttons.add(NotificationActions.download(it))
         }
+        // 标好了 A/B 两点才下发：两点没齐时按了也没反应，反而让人以为按钮坏了
+        if (_ab.value.ready) buttons.add(NotificationActions.abRepeat(_ab.value.enabled))
         runCatching { session.setCustomLayout(buttons) }
     }
 
@@ -615,6 +651,154 @@ object PlayerController {
         playerRef?.seekTo(positionMs.coerceAtLeast(0))
         // 立刻推一次：不然拖动结束后最多要等 250ms 才回弹到正确位置
         pushProgress()
+    }
+
+    // --------------------------------------------------------------- A/B 复听
+
+    /**
+     * 把「此刻正在听的位置」标成 A 点或 B 点。
+     *
+     * 两点都齐了就自动打开循环：听英文资料时标完 B 就该立刻开始复听，
+     * 不该再让用户多点一次开关。B 必须落在 A 之后，否则返回 false 让界面提示。
+     */
+    fun setAbPoint(isA: Boolean): Boolean {
+        ensureMainThread()
+        val state = _ab.value
+        val key = state.songKey ?: currentSongKey() ?: return false
+        val value = positionMs.coerceIn(0L, abMaxPosition())
+        val next = if (isA) {
+            // 重设 A 时若把 A 挪到 B 后面，B 就作废，避免留下倒着的区间
+            val keepB = state.bMs?.takeIf { it > value + MIN_AB_SPAN_MS }
+            AbRepeatState(key, value, keepB, keepB != null)
+        } else {
+            val a = state.aMs
+            if (a == null || value <= a + MIN_AB_SPAN_MS) return false
+            AbRepeatState(key, a, value, true)
+        }
+        abDirtyKey = key
+        _ab.value = next
+        persistAb()
+        return true
+    }
+
+    /** 微调 A / B 点，deltaMs 一般是 ±1000 或 ±5000。 */
+    fun nudgeAbPoint(isA: Boolean, deltaMs: Long) {
+        ensureMainThread()
+        val state = _ab.value
+        val key = state.songKey ?: return
+        val max = abMaxPosition()
+        val next = if (isA) {
+            val a = state.aMs ?: return
+            val upper = (state.bMs?.let { it - MIN_AB_SPAN_MS } ?: max).coerceAtMost(max)
+            state.copy(aMs = (a + deltaMs).coerceIn(0L, upper.coerceAtLeast(0L)))
+        } else {
+            val b = state.bMs ?: return
+            val lower = (state.aMs ?: 0L) + MIN_AB_SPAN_MS
+            state.copy(bMs = (b + deltaMs).coerceIn(lower, maxOf(lower, max)))
+        }
+        abDirtyKey = key
+        _ab.value = next
+        persistAb()
+    }
+
+    /** 开关 A–B 循环。两点没齐时不让开，返回切换后的状态。 */
+    fun toggleAbRepeat(): Boolean {
+        val state = _ab.value
+        val enabled = state.ready && !state.enabled
+        if (enabled != state.enabled) {
+            state.songKey?.let { abDirtyKey = it }
+            _ab.value = state.copy(enabled = enabled)
+            persistAb()
+        }
+        return enabled
+    }
+
+    /** 清掉这首的 A/B 点，磁盘里那条也一起删。 */
+    fun clearAbRepeat() {
+        val key = _ab.value.songKey ?: currentSongKey()
+        abDirtyKey = key
+        _ab.value = AbRepeatState(songKey = key)
+        val app = appContext
+        if (app != null && key != null) {
+            scope.launch(Dispatchers.IO) { AbRepeatStore.remove(app, key) }
+        }
+        pushActionLayout()
+    }
+
+    /** 跳回 A 点重听这一段；顺手起播，省得再点一次播放键。 */
+    fun seekToAbStart() {
+        ensureMainThread()
+        val a = _ab.value.aMs ?: return
+        val player = playerRef ?: return
+        player.seekTo(a)
+        if (!player.playWhenReady) player.play()
+        pushProgress()
+        pushPlayingState()
+    }
+
+    /** 切歌时把这首歌标过的 A/B 点取回来。 */
+    private fun syncAbForCurrentSong() {
+        val app = appContext ?: return
+        val key = currentSongKey()
+        if (key == abLoadedKey) return
+        abLoadedKey = key
+        abDirtyKey = null
+        if (key == null) {
+            _ab.value = AbRepeatState()
+            pushActionLayout()
+            return
+        }
+        scope.launch {
+            val entry = withContext(Dispatchers.IO) { AbRepeatStore.get(app, key) }
+            // 载入期间又切歌了，或用户已经手动标好了点：都别覆盖
+            if (abLoadedKey != key || abDirtyKey == key) return@launch
+            _ab.value = if (entry != null && entry.valid) {
+                AbRepeatState(key, entry.aMs, entry.bMs, entry.enabled)
+            } else {
+                AbRepeatState(songKey = key)
+            }
+            pushActionLayout()
+        }
+    }
+
+    private fun currentSongKey(): String? =
+        (currentPlayingSong() ?: currentSong)?.let { FavoritesStore.keyOf(it) }
+
+    /** 时长未知的流媒体不设上限，按用户实际听到的位置标就行。 */
+    private fun abMaxPosition(): Long {
+        val d = durationMs
+        return if (d > MIN_AB_SPAN_MS) d - 250L else Long.MAX_VALUE
+    }
+
+    private fun persistAb() {
+        val app = appContext ?: return
+        val state = _ab.value
+        val key = state.songKey ?: return
+        scope.launch(Dispatchers.IO) {
+            if (state.ready) {
+                AbRepeatStore.save(
+                    app, key,
+                    AbRepeatStore.Entry(state.aMs!!, state.bMs!!, state.enabled)
+                )
+            } else {
+                AbRepeatStore.remove(app, key)
+            }
+        }
+        pushActionLayout()
+    }
+
+    /** 越界就回 A。只看播放器真实位置，不依赖界面订阅，息屏也照跑。 */
+    private fun checkAbLoop() {
+        val player = playerRef ?: return
+        val state = _ab.value
+        if (!state.enabled || !state.ready || !player.isPlaying) return
+        val a = state.aMs ?: return
+        val b = state.bMs ?: return
+        val pos = player.currentPosition
+        if (pos >= b || pos < a - 300L) {
+            player.seekTo(a)
+            pushProgress()
+        }
     }
 
     /** 读一次播放器真实进度并广播给界面。时长未知时给 0，界面会退回用元数据里的时长。 */
@@ -989,6 +1173,8 @@ object PlayerController {
         if (index >= 0) _currentIndex.value = index
         pushQueuePosition()
         pushFavoriteLayout()
+        // 换歌了：把这首歌以前标过的 A/B 点取回来，别把上一首的区间带过去
+        syncAbForCurrentSong()
     }
 
     /**

@@ -17,7 +17,12 @@ object MediaCommands {
     /** 下载正在播放的那一首（只在播在线歌时下发）。 */
     const val DOWNLOAD_CURRENT = "com.tom.musicplayer.DOWNLOAD_CURRENT"
 
+    /** 通知栏开关 A–B 循环；标好 A/B 两点后才会下发这个按钮。 */
+    const val TOGGLE_AB_REPEAT = "com.tom.musicplayer.TOGGLE_AB_REPEAT"
+
     fun toggleFavorite(): SessionCommand = SessionCommand(TOGGLE_FAVORITE, Bundle.EMPTY)
 
     fun downloadCurrent(): SessionCommand = SessionCommand(DOWNLOAD_CURRENT, Bundle.EMPTY)
+
+    fun toggleAbRepeat(): SessionCommand = SessionCommand(TOGGLE_AB_REPEAT, Bundle.EMPTY)
 }
