@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -149,7 +149,7 @@ fun OnlineSourceScreen(
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(sources, key = { it.id }) { src ->
+                    itemsIndexed(sources, key = { i, s -> "${s.id}#$i" }) { _, src ->
                         SourceCard(
                             source = src,
                             onToggle = { on ->

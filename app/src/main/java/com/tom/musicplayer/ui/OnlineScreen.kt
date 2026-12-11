@@ -178,7 +178,7 @@ fun OnlineScreen(
                     }
                 }.map { it.await() }.interleave()
             }
-            results = merged
+            results = merged.distinctBy { it.globalId }
             loading = false
             // 新的一批结果从顶部看起，别沿用上一次搜索的滚动位置
             runCatching { OnlineUi.resultsScroll.scrollToItem(0) }
@@ -198,7 +198,7 @@ fun OnlineScreen(
                     }
                 }.map { it.await() }.interleave()
             }
-            playlists = merged
+            playlists = merged.distinctBy { it.sourceId + "/" + it.id }
             playlistsLoaded = true
             loading = false
             if (merged.isEmpty()) message = "这个音源没有提供榜单或歌单"
@@ -223,7 +223,7 @@ fun OnlineScreen(
             loading = false
             if (pair == null) message = "打不开这个歌单"
             else {
-                detail = pair
+                detail = pair.first to pair.second.distinctBy { it.globalId }
                 // 换了一个榜单就从第一首看起
                 runCatching { OnlineUi.detailScroll.scrollToItem(0) }
             }
@@ -362,7 +362,7 @@ fun OnlineScreen(
                                 state = OnlineUi.chartsScroll,
                                 contentPadding = PaddingValues(bottom = 12.dp)
                             ) {
-                                itemsIndexed(playlists, key = { _, p -> p.sourceId + p.id }) { _, p ->
+                                itemsIndexed(playlists, key = { i, p -> "${p.sourceId}/${p.id}#$i" }) { _, p ->
                                     PlaylistRow(playlist = p, onClick = { openPlaylist(p) })
                                 }
                             }
@@ -416,7 +416,7 @@ fun OnlineScreen(
             onDismiss = { importOpen = false },
             onResult = { name, songs ->
                 importOpen = false
-                if (songs.isNotEmpty()) detail = name to songs
+                if (songs.isNotEmpty()) detail = name to songs.distinctBy { it.globalId }
                 else message = "没导入到歌曲，检查一下链接或 ID"
             }
         )
@@ -486,7 +486,7 @@ private fun SongResultList(
     onToggleFavorite: (OnlineSong) -> Unit
 ) {
     LazyColumn(state = scrollState, contentPadding = PaddingValues(bottom = 16.dp)) {
-        itemsIndexed(songs, key = { _, s -> s.globalId }) { index, song ->
+        itemsIndexed(songs, key = { i, s -> "${s.globalId}#$i" }) { index, song ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

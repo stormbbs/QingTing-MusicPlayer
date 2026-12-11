@@ -179,7 +179,7 @@ fun QueueScreen(
                 contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                itemsIndexed(queue, key = { _, song -> song.id }) { index, song ->
+                itemsIndexed(queue, key = { i, song -> "${song.id}#$i" }) { index, song ->
                     QueueRow(
                         song = song,
                         index = index,

@@ -237,7 +237,7 @@ fun LibraryScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)
                     ) {
-                        itemsIndexed(visible, key = { _, pair -> pair.second.id }) { _, pair ->
+                        itemsIndexed(visible, key = { i, pair -> "${pair.second.id}#$i" }) { _, pair ->
                             val (originalIndex, song) = pair
                             SongRow(
                                 song = song,

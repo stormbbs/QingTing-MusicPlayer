@@ -148,7 +148,7 @@ fun SourcesScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(servers, key = { it.id }) { server ->
+                itemsIndexed(servers, key = { i, s -> "${s.id}#$i" }) { _, server ->
                     ServerCard(
                         server = server,
                         onClick = { browsing = server },
@@ -430,7 +430,7 @@ private fun WebDavBrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
-                        items(list, key = { it.path }) { entry ->
+                        itemsIndexed(list, key = { i, e -> "${e.path}#$i" }) { _, entry ->
                             EntryRow(
                                 entry = entry,
                                 onClick = {

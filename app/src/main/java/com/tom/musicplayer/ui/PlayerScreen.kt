@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -868,7 +868,7 @@ private fun LyricSearchDialog(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(results.orEmpty(), key = { it.id }) { candidate ->
+                            itemsIndexed(results.orEmpty(), key = { i, c -> "${c.id}#$i" }) { _, candidate ->
                                 Surface(onClick = { onPick(candidate) }) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                                         Text(

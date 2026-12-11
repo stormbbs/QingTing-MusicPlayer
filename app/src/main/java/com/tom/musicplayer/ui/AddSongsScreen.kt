@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -238,7 +238,7 @@ fun AddSongsScreen(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 12.dp)
                 ) {
-                    items(visible, key = { (s, _) -> FavoritesStore.keyOf(s) + s.id }) { (song, where) ->
+                    itemsIndexed(visible, key = { i, (s, _) -> "${FavoritesStore.keyOf(s)}/${s.id}#$i" }) { _, (song, where) ->
                         val key = FavoritesStore.keyOf(song)
                         val inList = key in already
                         val checked = key in picked

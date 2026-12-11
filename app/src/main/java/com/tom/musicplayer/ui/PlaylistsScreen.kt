@@ -209,7 +209,7 @@ fun PlaylistsScreen(
                     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                         // 解析在 IO 线程跑，首帧 rows 还没就位，别闪一下「文件已不在原处」
                         val resolving = rows.size != entries.size
-                        itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
+                        itemsIndexed(entries, key = { i, e -> "${e.id}#$i" }) { index, entry ->
                             val r = rows.getOrNull(index)
                             PlaylistSongRow(
                                 entry = entry,
@@ -301,7 +301,7 @@ fun PlaylistsScreen(
                         }
                     }
 
-                    items(playlists, key = { it.id }) { p ->
+                    itemsIndexed(playlists, key = { i, p -> "${p.id}#$i" }) { _, p ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

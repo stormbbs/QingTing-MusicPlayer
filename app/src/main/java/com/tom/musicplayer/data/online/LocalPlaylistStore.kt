@@ -68,7 +68,9 @@ object LocalPlaylistStore {
             val s = arr.optJSONObject(j) ?: continue
             entryOf(s)?.let { songs.add(it) }
         }
-        return songs
+        // Old backups / imported playlists may contain the same song twice.
+        // Two identical ids become two identical LazyColumn keys -> crash.
+        return songs.distinctBy { it.id }
     }
 
     private fun save(context: Context, list: List<LocalPlaylist>) {
@@ -76,7 +78,7 @@ object LocalPlaylistStore {
         val array = JSONArray()
         list.forEach { p ->
             val songs = JSONArray()
-            p.songs.forEach { songs.put(entryJson(it)) }
+            p.songs.distinctBy { it.id }.forEach { songs.put(entryJson(it)) }
             array.put(JSONObject().apply {
                 put("id", p.id)
                 put("name", p.name)

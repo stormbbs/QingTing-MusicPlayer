@@ -1,10 +1,10 @@
 {
-  "versionCode": 17,
-  "versionName": "2.4.0-1130",
-  "url": "https://github.com/stormbbs/QingTing-MusicPlayer/releases/download/v2.4.0/qingting-2.4.0-1130.apk",
+  "versionCode": 18,
+  "versionName": "2.4.1-1211",
+  "url": "https://github.com/stormbbs/QingTing-MusicPlayer/releases/download/v2.4.1/qingting-2.4.1-1211.apk",
   "mirrorUrl": "",
-  "size": 21461595,
-  "sha256": "6d7b48ea4da03b7eb11e08249195b99d778329c392d05850685a24c1aadecf97",
-  "notes": "新功能：变速播放 —— 0.5x / 0.75x / 1.0x / 1.25x / 1.5x 五档，听英文资料慢放不变调。播放页进度条下方点倍速按钮选档，通知栏仪表盘按钮点一下切下一档；速度全局保存，切歌、锁屏、重启后都保持，可与 A/B 复听叠加使用。",
+  "size": 21344850,
+  "sha256": "2c6500210f85fb477fd192d3a5d7a0f4e2eb8a44eba3cf1571a9166d53080c95",
+  "notes": "修复：打开歌单或在线列表时偶发闪退（同一首歌在数据里出现两次，导致列表 key 重复）。现在音源结果与自建歌单读取时自动去重，所有列表的 key 都加了位置兜底；已有的重复歌单打开时会自动合并，不用手动清理数据。",
   "mandatory": false
 }

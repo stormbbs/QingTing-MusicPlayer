@@ -20,8 +20,8 @@ android {
         applicationId 'com.tom.musicplayer'
         minSdk 26
         targetSdk 35
-        versionCode 17
-        versionName '2.4.0-1130'
+        versionCode 18
+        versionName '2.4.1-1211'
 
         // 保留这个字段只是为了不让老代码 import 报错，值恒为空。
         buildConfigField 'String', 'LINGLAN_KEY', '""'

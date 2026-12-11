@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -330,7 +330,7 @@ fun DownloadsScreen(
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(items, key = { it.id }) { item ->
+                    itemsIndexed(items, key = { i, item -> "${item.id}#$i" }) { _, item ->
                         // 长按出菜单是用户最顺手的路径，但纯长按不好发现，
                         // 所以行尾再给一个「更多」按钮，打开的是同一份菜单
                         val toggleFav: () -> Unit = {
